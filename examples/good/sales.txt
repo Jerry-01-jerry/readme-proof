@@ -1,0 +1,4 @@
+banana 3
+apple 7
+cherry 12
+apple 2

@@ -79,6 +79,10 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(cmds[0].opts, {"skip": True, "timeout": 5.0, "regex": True})
         self.assertEqual(cmds[1].opts, {})
 
+    def test_marker_mentioned_in_prose_is_not_a_marker(self):
+        cmds, _ = parse(md("Use `<!-- proof: skip -->` to skip a block.", ("sh", "echo a")))
+        self.assertEqual(cmds[0].opts, {})
+
     def test_unknown_marker_and_unterminated_fence_warn(self):
         cmds, warnings = parse("<!-- proof: bogus -->\n" + FENCE + "sh\necho tail\n")
         self.assertEqual([c.text for c in cmds], ["echo tail"])

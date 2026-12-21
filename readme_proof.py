@@ -16,7 +16,7 @@ MAX_README = 5_000_000  # a README bigger than this is not documentation; read o
 MAX_OUTPUT = 200_000  # per command; enough for any sane check, bounded memory for chatty ones
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)")
-MARKER = re.compile(r"<!--\s*proof:(.*?)-->")
+MARKER = re.compile(r"\s*<!--\s*proof:(.*?)-->")  # only at line start, so prose can mention markers in `code`
 HINTS = {127: "command not found: a dependency or setup step is missing from the README",
          126: "found but not executable (missing chmod +x?)"}
 
@@ -82,8 +82,9 @@ def parse_readme(text, grouper):
     lines = text.split("\n")
     i = 0
     while i < len(lines):
-        for m in MARKER.finditer(lines[i]):
-            pending.update(parse_opts(m.group(1), warnings, i + 1))
+        marker = MARKER.match(lines[i])
+        if marker:
+            pending.update(parse_opts(marker.group(1), warnings, i + 1))
         fence = FENCE.match(lines[i])
         if not fence:
             i += 1
@@ -282,7 +283,8 @@ def report(results, name, elapsed, colour):
     for r in results:
         tag = f"\x1b[{paint[r.status]}m{r.status}\x1b[0m" if colour else r.status
         first = r.command.split("\n")[0] + (" ..." if "\n" in r.command else "")
-        print(f"{tag}  {name}:{r.line:<4} $ {first[:70]}" + (f"  ({r.seconds}s)" if r.status != "SKIP" else ""))
+        first = first if len(first) <= 70 else first[:67] + "..."
+        print(f"{tag}  {name}:{r.line:<4} $ {first}" + (f"  ({r.seconds}s)" if r.status != "SKIP" else ""))
         if r.status == "FAIL":
             print(f"      {r.reason}")
             for row in r.diff or [t for t in r.output.rstrip("\n").split("\n")[-8:] if t]:
