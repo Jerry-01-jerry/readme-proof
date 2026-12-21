@@ -6,7 +6,8 @@ shell session inside a throwaway copy of the repository, checks exit codes and
 expected output, and reports every failure with its README line number.
 It executes commands from the README: only run it on repositories you trust.
 """
-import argparse, difflib, json, os, queue, re, shutil, signal, subprocess, sys, tempfile, threading, time, uuid
+import argparse, difflib, functools, json, os, queue, re, shutil, signal
+import subprocess, sys, tempfile, threading, time, uuid
 from dataclasses import asdict, dataclass, field
 
 README_NAMES = ("README.md", "readme.md", "Readme.md", "README.markdown", "README")
@@ -55,28 +56,21 @@ def parse_opts(text, warnings, line):
     return opts
 
 
-class Grouper:
-    """Joins physical lines into complete shell commands (loops, heredocs, '\\' continuations).
+@functools.lru_cache(maxsize=None)
+def complete(shell, src):
+    """Is `src` a whole shell command yet (loops, heredocs, '\\' continuations)?
 
-    Asking the shell itself (`sh -n`) whether a chunk parses is far more robust than
-    re-implementing shell grammar: a chunk is incomplete only when the shell complains
+    Asking the shell itself (`sh -n` parses without executing) is far more robust than
+    re-implementing shell grammar: a chunk is unfinished only when the shell complains
     about reaching end of file.
     """
-
-    def __init__(self, shell):
-        self.shell, self.cache = shell, {}
-
-    def complete(self, src):
-        if src.rstrip().endswith("\\"):
-            return False
-        if src not in self.cache:
-            r = subprocess.run([self.shell, "-n"], input=src.encode(), capture_output=True)
-            err = r.stderr.decode("utf-8", "replace")
-            self.cache[src] = "end of file" not in err and "here-document" not in err
-        return self.cache[src]
+    if src.rstrip().endswith("\\"):
+        return False
+    err = subprocess.run([shell, "-n"], input=src.encode(), capture_output=True).stderr.decode("utf-8", "replace")
+    return "end of file" not in err and "here-document" not in err
 
 
-def parse_readme(text, grouper):
+def parse_readme(text, shell):
     """Return (commands, warnings) found in fenced blocks of a Markdown document."""
     commands, warnings, pending = [], [], {}
     lines = text.split("\n")
@@ -101,14 +95,14 @@ def parse_readme(text, grouper):
         if lang in SHELL_LANGS | CONSOLE_LANGS or opts.get("run"):
             # A '$ ' prompt inside a ```sh block means the author wrote a console transcript.
             console = lang in CONSOLE_LANGS or any(b.startswith("$ ") for b in body)
-            block = console_block(body, start, grouper) if console else shell_block(body, start, grouper)
+            block = console_block(body, start, shell) if console else shell_block(body, start, shell)
             for cmd in block:
                 cmd.opts = dict(opts)
             commands += block
     return commands, warnings
 
 
-def shell_block(body, start, grouper):
+def shell_block(body, start, shell):
     """Every complete statement in a script block is one command; output is not checked."""
     out, chunk, first = [], [], 0
     for n, row in enumerate(body):
@@ -116,7 +110,7 @@ def shell_block(body, start, grouper):
             continue
         first = first if chunk else start + n + 1
         chunk.append(row)
-        if grouper.complete("\n".join(chunk)):
+        if complete(shell, "\n".join(chunk)):
             out.append(Command(first, "\n".join(chunk)))
             chunk = []
     if chunk:  # unparseable leftover: run it anyway so the shell reports the real error
@@ -124,7 +118,7 @@ def shell_block(body, start, grouper):
     return out
 
 
-def console_block(body, start, grouper):
+def console_block(body, start, shell):
     """'$ cmd' lines are commands ('> ' continues them); other lines are expected output."""
     out, n = [], 0
     while n < len(body):
@@ -133,7 +127,7 @@ def console_block(body, start, grouper):
             continue
         cmd, line = body[n][1:].lstrip(), start + n + 1
         n += 1
-        while n < len(body) and not grouper.complete(cmd):
+        while n < len(body) and not complete(shell, cmd):
             cmd += "\n" + re.sub(r"^> ?", "", body[n])
             n += 1
         expected = []
@@ -202,12 +196,12 @@ class Session:
         threading.Thread(target=self.pump, args=(self.proc, self.lines), daemon=True).start()
 
     @staticmethod
-    def pump(proc, lines):
-        # readline with a size cap so binary output without newlines cannot exhaust memory
-        for raw in iter(lambda: proc.stdout.readline(65536), b""):
-            lines.put(raw)
+    def pump(proc, chunks):
+        # raw 64 KB reads, not lines: binary output without newlines or `yes` stays cheap and bounded
+        for raw in iter(lambda: os.read(proc.stdout.fileno(), 65536), b""):
+            chunks.put(raw)
         proc.stdout.close()
-        lines.put(None)
+        chunks.put(None)
 
     def stop(self):
         try:  # kill the whole process group: background servers started by the README die too
@@ -218,36 +212,37 @@ class Session:
         self.proc.stdin.close()
 
     def run(self, text, timeout):
-        """Return (exit_code or None, output, reason)."""
+        """Return (exit code or None, output bytes, reason)."""
         script = f"{{\n{text}\n}} </dev/null 2>&1\nprintf '\\n{self.token}%s %s\\n' \"$?\" \"$PWD\"\n"
         try:
             self.proc.stdin.write(script.encode())
             self.proc.stdin.flush()
         except (BrokenPipeError, OSError):
             pass  # the shell is gone; the read loop below notices the end of output
-        chunks, size, deadline = [], 0, time.monotonic() + timeout
+        token, kept, window, deadline = self.token.encode(), bytearray(), b"", time.monotonic() + timeout
         while True:
             try:
                 raw = self.lines.get(timeout=max(0.0, deadline - time.monotonic()))
             except queue.Empty:
-                return self.restart(chunks, f"timed out after {timeout:g}s (process group killed)")
+                return self.restart(kept, f"timed out after {timeout:g}s (process group killed)")
             if raw is None:
-                return self.restart(chunks, "the command exited the shell")
-            text_line = raw.decode("utf-8", "replace")
-            if text_line.startswith(self.token):
-                if chunks and chunks[-1] == "\n":
-                    chunks.pop()  # the newline our sentinel printed before itself
-                code, _, cwd = text_line[len(self.token):].rstrip("\n").partition(" ")
+                return self.restart(kept, "the command exited the shell")
+            window += raw
+            at = window.find(token)
+            if at >= 0 and b"\n" in window[at:]:
+                kept += window[:at - 1]  # -1 drops the newline our sentinel printed before itself
+                code, _, cwd = window[at + len(token):].split(b"\n")[0].decode("utf-8", "replace").partition(" ")
                 self.cwd = cwd if os.path.isdir(cwd) else self.cwd  # restart here after a timeout
-                return (int(code) if code.isdigit() else None), "".join(chunks), ""
-            if size < MAX_OUTPUT:
-                chunks.append(text_line)
-                size += len(text_line)
+                return (int(code) if code.isdigit() else None), kept, ""
+            # Keep only the head of the output, but always the last bytes, where a sentinel may be arriving.
+            cut = max(0, len(window) - len(token) - 4096) if at < 0 else 0
+            kept += window[:cut][:max(0, MAX_OUTPUT - len(kept))]
+            window = window[cut:]
 
-    def restart(self, chunks, reason):
+    def restart(self, kept, reason):
         self.stop()
         self.start()
-        return None, "".join(chunks), reason + "; shell restarted in the same directory, exported variables lost"
+        return None, kept, reason + "; shell restarted in the same directory, exported variables lost"
 
 
 def prepare_copy(root, clean):
@@ -271,6 +266,7 @@ def check(cmd, session, default_timeout):
         return Result(cmd.line, cmd.text, "SKIP", reason="marked <!-- proof: skip -->")
     began = time.monotonic()
     code, output, reason = session.run(cmd.text, cmd.opts.get("timeout", default_timeout))
+    output = output[:MAX_OUTPUT].decode("utf-8", "replace")
     res = Result(cmd.line, cmd.text, "PASS", code, round(time.monotonic() - began, 2), reason, output)
     wants_fail = cmd.opts.get("expect-fail", False)
     if code is None:
@@ -329,9 +325,13 @@ def main(argv=None):
         print(f"readme-proof: {'no README found in ' + repr(args.path) if not readme else 'no sh/bash found'}",
               file=sys.stderr)
         return 2
-    with open(readme, "rb") as fh:
-        text = fh.read(MAX_README).decode("utf-8", "replace").replace("\r\n", "\n")
-    commands, warnings = parse_readme(text, Grouper(shell))
+    try:
+        with open(readme, "rb") as fh:
+            text = fh.read(MAX_README).decode("utf-8", "replace").replace("\r\n", "\n")
+    except OSError as err:  # unreadable file, or a directory named README.md
+        print(f"readme-proof: cannot read {readme}: {err.strerror}", file=sys.stderr)
+        return 2
+    commands, warnings = parse_readme(text, shell)
     for w in warnings:
         print(f"readme-proof: warning: {w}", file=sys.stderr)
     name = os.path.relpath(readme, root) if os.path.isdir(args.path) else readme

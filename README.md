@@ -200,8 +200,8 @@ $ python3 sprint_count.py
 Current output:
 
 ```text
-   296  readme_proof.py
-   296  TOTAL of 300: inside the limit
+   297  readme_proof.py
+   297  TOTAL of 300: inside the limit
         1 test file(s) not counted
 ```
 

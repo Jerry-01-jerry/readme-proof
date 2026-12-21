@@ -25,7 +25,7 @@ def md(*blocks):
 
 
 def parse(text):
-    return rp.parse_readme(text, rp.Grouper(SHELL))
+    return rp.parse_readme(text, SHELL)
 
 
 class Repo:
