@@ -121,6 +121,11 @@ class MatchTests(unittest.TestCase):
         self.assertTrue(rp.output_matches(["("], ["("], regex=True))
 
 
+    def test_diff_hides_lines_that_matched_a_wildcard(self):
+        self.assertEqual(rp.aligned(["Ran ... tests", "...", "OK"], ["Ran 3 tests", "x", "FAILED"], False),
+                         ["Ran 3 tests", "...", "OK"])
+
+
 class RunTests(unittest.TestCase):
     def proof(self, readme, *args, binary=False):
         repo = Repo(readme, binary)

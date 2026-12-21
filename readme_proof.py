@@ -172,6 +172,16 @@ def output_matches(expected, actual, regex=False):
     return len(actual) in reach
 
 
+def aligned(expected, actual, regex):
+    """Replace wildcard/regex lines by the actual line they matched, so the diff shows only real differences."""
+    out, j = [], 0
+    for want in expected:
+        k = next((k for k in range(j, len(actual)) if want != "..." and line_ok(want, actual[k], regex)), None)
+        out.append(want if k is None else actual[k])
+        j = j if k is None else k + 1
+    return out
+
+
 class Session:
     """One long-lived shell so `cd` and `export` carry over between commands, like a reader's terminal.
 
@@ -274,7 +284,8 @@ def check(cmd, session, default_timeout):
         if not output_matches(want, got, cmd.opts.get("regex", False)):
             res.status = "FAIL"
             res.reason = res.reason or "output differs from the README"
-            res.diff = list(difflib.unified_diff(want, got, "README", "actual", lineterm="", n=2))[2:42]
+            res.diff = list(difflib.unified_diff(aligned(want, got, cmd.opts.get("regex", False)), got,
+                                                 "README", "actual", lineterm="", n=2))[2:42]
     return res
 
 
