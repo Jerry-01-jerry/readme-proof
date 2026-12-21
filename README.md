@@ -6,7 +6,14 @@
 in order inside a throwaway copy of the repository, and tells you which documented
 command is broken, on which README line, with a diff of what actually happened.
 
-![readme-proof checking a broken README, then its own README](docs/demo.png)
+```text
+$ python3 readme_proof.py examples/broken
+FAIL  README.md:6    $ sort data.txt  (0.0s)
+      exit 2, expected 0
+      | sort: cannot read: data.txt: No such file or directory
+FAIL  README.md:21   $ fruitctl publish out/  (0.0s)
+      exit 127, expected 0 (command not found: a dependency or setup step is missing from the README)
+```
 
 One file, Python 3 standard library only, no install step. Exit code 1 on any failure, so it drops straight into CI.
 
@@ -77,8 +84,7 @@ that runs readme-proof on itself would recurse forever — run it from your shel
 python3 readme_proof.py .
 ```
 
-Captured output of that self-check is in [`docs/demo.txt`](docs/demo.txt); [`docs/demo.mp4`](docs/demo.mp4)
-is a 23-second terminal recording rendered frame by frame from the real output of the same commands.
+Captured output of that self-check, both examples, a dry run and the line count is in [`docs/demo.txt`](docs/demo.txt).
 
 ## Options
 
@@ -133,7 +139,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: curl -sO https://raw.githubusercontent.com/<you>/readme-proof/main/readme_proof.py
+      - run: curl -sO https://raw.githubusercontent.com/Jerry-01-jerry/readme-proof/main/readme_proof.py
       - run: python3 readme_proof.py --clean .
 ```
 
