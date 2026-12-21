@@ -195,6 +195,7 @@ class Session:
         # readline with a size cap so binary output without newlines cannot exhaust memory
         for raw in iter(lambda: proc.stdout.readline(65536), b""):
             lines.put(raw)
+        proc.stdout.close()
         lines.put(None)
 
     def stop(self):
@@ -203,6 +204,7 @@ class Session:
         except (ProcessLookupError, PermissionError):
             pass
         self.proc.wait()
+        self.proc.stdin.close()
 
     def run(self, text, timeout):
         """Return (exit_code or None, output, reason)."""
