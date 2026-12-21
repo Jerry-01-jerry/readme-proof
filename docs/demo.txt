@@ -1,0 +1,64 @@
+# readme-proof demo — real captured terminal output
+# captured 2026-12-21 10:23 UTC on Linux, Python 3.12.3
+
+$ python3 readme_proof.py .
+PASS  README.md:25   $ python3 readme_proof.py examples/good  (0.11s)
+PASS  README.md:36   $ python3 readme_proof.py examples/broken  (0.11s)
+PASS  README.md:55   $ python3 readme_proof.py --dry-run examples/good  (0.1s)
+PASS  README.md:66   $ python3 readme_proof.py --json examples/broken | python3 -c "import...  (0.11s)
+SKIP  README.md:75   $ python3 readme_proof.py .
+PASS  README.md:183  $ python3 -m unittest discover -s tests  (2.25s)
+PASS  README.md:194  $ python3 sprint_count.py  (0.13s)
+6 passed, 0 failed, 1 skipped in 2.8s
+[exit code 0]
+
+$ python3 readme_proof.py examples/good
+PASS  README.md:6    $ awk '{t[$1] += $2} END {for (f in t) print f, t[f]}' sales.txt | sort  (0.0s)
+PASS  README.md:15   $ mkdir -p out  (0.0s)
+PASS  README.md:16   $ awk '{t[$1] += $2} END {for (f in t) print f, t[f]}' sales.txt | so...  (0.0s)
+PASS  README.md:17   $ cd out  (0.0s)
+PASS  README.md:21   $ wc -l < report.txt  (0.0s)
+PASS  README.md:23   $ cat report.txt  (0.0s)
+6 passed, 0 failed, 0 skipped in 0.0s
+[exit code 0]
+
+$ python3 readme_proof.py examples/broken
+FAIL  README.md:6    $ sort data.txt  (0.0s)
+      exit 2, expected 0
+      | sort: cannot read: data.txt: No such file or directory
+FAIL  README.md:12   $ awk '{t[$1] += $2} END {for (f in t) print f ": " t[f]}' sales.txt ...  (0.0s)
+      output differs from the README
+      | @@ -1,3 +1,3 @@
+      | -apple 9
+      | -banana 3
+      | -cherry 12
+      | +apple: 9
+      | +banana: 3
+      | +cherry: 12
+FAIL  README.md:21   $ fruitctl publish out/  (0.0s)
+      exit 127, expected 0 (command not found: a dependency or setup step is missing from the README)
+      | /usr/bin/bash: line 10: fruitctl: command not found
+0 passed, 3 failed, 0 skipped in 0.0s
+[exit code 1]
+
+$ python3 readme_proof.py --dry-run examples/good
+README.md:6    -            $ awk '{t[$1] += $2} END {for (f in t) print f, t[f]}' sales.txt | sort
+                             apple 9
+                             banana 3
+                             cherry 12
+README.md:15   -            $ mkdir -p out
+README.md:16   -            $ awk '{t[$1] += $2} END {for (f in t) print f, t[f]}' sales.txt | sort > out/report.txt
+README.md:17   -            $ cd out
+README.md:21   -            $ wc -l < report.txt
+                             3
+README.md:23   -            $ cat report.txt
+                             apple 9
+                             ...
+[exit code 0]
+
+$ python3 sprint_count.py
+   297  readme_proof.py
+   297  TOTAL of 300: inside the limit
+        1 test file(s) not counted
+[exit code 0]
+
