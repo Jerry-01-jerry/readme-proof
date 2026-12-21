@@ -1,19 +1,19 @@
 # readme-proof demo — real captured terminal output
-# captured 2026-12-21 10:26 UTC on Linux, Python 3.12.3
+# captured 2026-12-21 10:35 UTC on Linux, Python 3.12.3
 
 $ python3 readme_proof.py .
-PASS  README.md:27   $ python3 readme_proof.py examples/good  (0.12s)
-PASS  README.md:38   $ python3 readme_proof.py examples/broken  (0.1s)
-PASS  README.md:57   $ python3 readme_proof.py --dry-run examples/good  (0.09s)
-PASS  README.md:68   $ python3 readme_proof.py --json examples/broken | python3 -c "import...  (0.1s)
-SKIP  README.md:77   $ python3 readme_proof.py .
-PASS  README.md:186  $ python3 -m unittest discover -s tests  (2.25s)
-PASS  README.md:197  $ python3 sprint_count.py  (0.13s)
+PASS  README.md:34   $ python3 readme_proof.py examples/good  (0.12s)
+PASS  README.md:45   $ python3 readme_proof.py examples/broken  (0.1s)
+PASS  README.md:64   $ python3 readme_proof.py --dry-run examples/good  (0.09s)
+PASS  README.md:75   $ python3 readme_proof.py --json examples/broken | python3 -c "import...  (0.1s)
+SKIP  README.md:84   $ python3 readme_proof.py .
+PASS  README.md:192  $ python3 -m unittest discover -s tests  (2.27s)
+PASS  README.md:203  $ python3 sprint_count.py  (0.13s)
 6 passed, 0 failed, 1 skipped in 2.8s
 [exit code 0]
 
 $ python3 readme_proof.py examples/good
-PASS  README.md:6    $ awk '{t[$1] += $2} END {for (f in t) print f, t[f]}' sales.txt | sort  (0.0s)
+PASS  README.md:6    $ awk '{t[$1] += $2} END {for (f in t) print f, t[f]}' sales.txt | sort  (0.01s)
 PASS  README.md:15   $ mkdir -p out  (0.0s)
 PASS  README.md:16   $ awk '{t[$1] += $2} END {for (f in t) print f, t[f]}' sales.txt | so...  (0.0s)
 PASS  README.md:17   $ cd out  (0.0s)
@@ -61,4 +61,3 @@ $ python3 sprint_count.py
    297  TOTAL of 300: inside the limit
         1 test file(s) not counted
 [exit code 0]
-
