@@ -6,6 +6,8 @@
 in order inside a throwaway copy of the repository, and tells you which documented
 command is broken, on which README line, with a diff of what actually happened.
 
+![readme-proof checking a broken README, then its own README](docs/demo.png)
+
 One file, Python 3 standard library only, no install step. Exit code 1 on any failure, so it drops straight into CI.
 
 **Code Olympics Winter Championship 2026, discipline: Sprint** (≤ 300 counted lines).
@@ -75,7 +77,8 @@ that runs readme-proof on itself would recurse forever — run it from your shel
 python3 readme_proof.py .
 ```
 
-Captured output of that self-check is in [`docs/demo.txt`](docs/demo.txt).
+Captured output of that self-check is in [`docs/demo.txt`](docs/demo.txt); [`docs/demo.mp4`](docs/demo.mp4)
+is a 23-second terminal recording rendered frame by frame from the real output of the same commands.
 
 ## Options
 
