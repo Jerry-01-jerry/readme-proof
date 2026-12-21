@@ -64,6 +64,11 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(cmds[0].expected, ["a b"])
         self.assertEqual(cmds[1].expected, [])
 
+    def test_dollar_amounts_in_output_are_not_prompts(self):
+        cmds, _ = parse(md(("console", "$ echo '$5.00'\n$5.00")))
+        self.assertEqual(len(cmds), 1)
+        self.assertEqual(cmds[0].expected, ["$5.00"])
+
     def test_prompt_inside_sh_block_means_console(self):
         cmds, _ = parse(md(("sh", "$ echo hi\nhi")))
         self.assertEqual(cmds[0].expected, ["hi"])

@@ -1,14 +1,14 @@
 # readme-proof demo — real captured terminal output
-# captured 2026-12-21 10:23 UTC on Linux, Python 3.12.3
+# captured 2026-12-21 10:26 UTC on Linux, Python 3.12.3
 
 $ python3 readme_proof.py .
-PASS  README.md:25   $ python3 readme_proof.py examples/good  (0.11s)
-PASS  README.md:36   $ python3 readme_proof.py examples/broken  (0.11s)
-PASS  README.md:55   $ python3 readme_proof.py --dry-run examples/good  (0.1s)
-PASS  README.md:66   $ python3 readme_proof.py --json examples/broken | python3 -c "import...  (0.11s)
-SKIP  README.md:75   $ python3 readme_proof.py .
-PASS  README.md:183  $ python3 -m unittest discover -s tests  (2.25s)
-PASS  README.md:194  $ python3 sprint_count.py  (0.13s)
+PASS  README.md:27   $ python3 readme_proof.py examples/good  (0.12s)
+PASS  README.md:38   $ python3 readme_proof.py examples/broken  (0.1s)
+PASS  README.md:57   $ python3 readme_proof.py --dry-run examples/good  (0.09s)
+PASS  README.md:68   $ python3 readme_proof.py --json examples/broken | python3 -c "import...  (0.1s)
+SKIP  README.md:77   $ python3 readme_proof.py .
+PASS  README.md:186  $ python3 -m unittest discover -s tests  (2.25s)
+PASS  README.md:197  $ python3 sprint_count.py  (0.13s)
 6 passed, 0 failed, 1 skipped in 2.8s
 [exit code 0]
 

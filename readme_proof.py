@@ -122,7 +122,7 @@ def console_block(body, start, shell):
     """'$ cmd' lines are commands ('> ' continues them); other lines are expected output."""
     out, n = [], 0
     while n < len(body):
-        if not body[n].startswith("$"):
+        if body[n][:2] not in ("$ ", "$"):  # a prompt, not output such as "$5.00"
             n += 1  # output with no command before it, e.g. a banner: nothing to check against
             continue
         cmd, line = body[n][1:].lstrip(), start + n + 1
@@ -131,7 +131,7 @@ def console_block(body, start, shell):
             cmd += "\n" + re.sub(r"^> ?", "", body[n])
             n += 1
         expected = []
-        while n < len(body) and not body[n].startswith("$"):
+        while n < len(body) and body[n][:2] not in ("$ ", "$"):
             expected.append(body[n])
             n += 1
         out.append(Command(line, cmd, expected))
