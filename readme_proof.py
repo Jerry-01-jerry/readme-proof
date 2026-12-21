@@ -6,20 +6,7 @@ shell session inside a throwaway copy of the repository, checks exit codes and
 expected output, and reports every failure with its README line number.
 It executes commands from the README: only run it on repositories you trust.
 """
-import argparse
-import difflib
-import json
-import os
-import queue
-import re
-import shutil
-import signal
-import subprocess
-import sys
-import tempfile
-import threading
-import time
-import uuid
+import argparse, difflib, json, os, queue, re, shutil, signal, subprocess, sys, tempfile, threading, time, uuid
 from dataclasses import asdict, dataclass, field
 
 README_NAMES = ("README.md", "readme.md", "Readme.md", "README.markdown", "README")
@@ -158,12 +145,8 @@ def console_block(body, start, grouper):
 
 def normalise(lines):
     """Compare text the way a human reads it: no colours, no whitespace runs, no edge blank lines."""
-    rows = [" ".join(ANSI.sub("", r).split()) for r in lines]
-    while rows and not rows[-1]:
-        rows.pop()
-    while rows and not rows[0]:
-        rows.pop(0)
-    return rows
+    text = "\n".join(" ".join(ANSI.sub("", r).split()) for r in lines).strip("\n")
+    return text.split("\n") if text else []
 
 
 def line_ok(want, got, regex):
@@ -223,7 +206,7 @@ class Session:
 
     def run(self, text, timeout):
         """Return (exit_code or None, output, reason)."""
-        script = f"{{\n{text}\n}} </dev/null 2>&1\nprintf '\\n{self.token}%s\\n' \"$?\"\n"
+        script = f"{{\n{text}\n}} </dev/null 2>&1\nprintf '\\n{self.token}%s %s\\n' \"$?\" \"$PWD\"\n"
         try:
             self.proc.stdin.write(script.encode())
             self.proc.stdin.flush()
@@ -241,7 +224,8 @@ class Session:
             if text_line.startswith(self.token):
                 if chunks and chunks[-1] == "\n":
                     chunks.pop()  # the newline our sentinel printed before itself
-                code = text_line[len(self.token):].strip()
+                code, _, cwd = text_line[len(self.token):].rstrip("\n").partition(" ")
+                self.cwd = cwd if os.path.isdir(cwd) else self.cwd  # restart here after a timeout
                 return (int(code) if code.isdigit() else None), "".join(chunks), ""
             if size < MAX_OUTPUT:
                 chunks.append(text_line)
@@ -250,7 +234,7 @@ class Session:
     def restart(self, chunks, reason):
         self.stop()
         self.start()
-        return None, "".join(chunks), reason + "; shell restarted, so earlier cd/export state is lost"
+        return None, "".join(chunks), reason + "; shell restarted in the same directory, exported variables lost"
 
 
 def prepare_copy(root, clean):
@@ -299,11 +283,10 @@ def report(results, name, elapsed, colour):
         print(f"{tag}  {name}:{r.line:<4} $ {first[:70]}" + (f"  ({r.seconds}s)" if r.status != "SKIP" else ""))
         if r.status == "FAIL":
             print(f"      {r.reason}")
-            tail = [] if r.diff else r.output.rstrip("\n").split("\n")[-8:]
-            for row in r.diff or tail:
+            for row in r.diff or [t for t in r.output.rstrip("\n").split("\n")[-8:] if t]:
                 print(f"      | {row}")
-    counts = {s: sum(r.status == s for r in results) for s in paint}
-    print(f"{counts['PASS']} passed, {counts['FAIL']} failed, {counts['SKIP']} skipped in {elapsed:.1f}s")
+    n = {s: sum(r.status == s for r in results) for s in paint}
+    print(f"{n['PASS']} passed, {n['FAIL']} failed, {n['SKIP']} skipped in {elapsed:.1f}s")
 
 
 def find_readme(path):
@@ -339,9 +322,10 @@ def main(argv=None):
     name = os.path.relpath(readme, root) if os.path.isdir(args.path) else readme
     if args.dry_run:
         for c in commands:
-            print(f"{name}:{c.line}  {' '.join(sorted(c.opts)) or '-':12} $ {c.text}")
+            where, pad = f"{name}:{c.line}", "\n" + " " * (len(name) + 20)
+            print(f"{where:{len(name) + 5}} {' '.join(sorted(c.opts)) or '-':12} $ {c.text.replace(chr(10), pad)}")
             for row in c.expected or []:
-                print(f"{'':{len(name) + 18}}{row}")
+                print(f"{'':{len(name) + 20}}{row}")
         return 0
     if not commands:
         print(f"readme-proof: {name}: no shell or console blocks, nothing to prove", file=sys.stderr)
